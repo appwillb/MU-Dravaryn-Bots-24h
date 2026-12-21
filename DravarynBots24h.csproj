@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MUnique.OpenMU.Network" Version="0.10.0" />
-    <PackageReference Include="MUnique.OpenMU.Network.Packets" Version="0.11.0" />
+    <PackageReference Include="MUnique.OpenMU.Network.Packets" Version="0.10.0" />
     <PackageReference Include="Pipelines.Sockets.Unofficial" Version="2.2.8" />
   </ItemGroup>
 </Project>
