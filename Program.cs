@@ -497,15 +497,6 @@ public class BotRunner
                 byte ny = (byte)(baseY + Random.Shared.Next(-3, 4));
                 await WalkToAsync(nx, ny);
             }
-            foreach (var kv in _players)
-            {
-                if (!_invited.TryGetValue(kv.Key, out var last) || (DateTime.UtcNow - last).TotalSeconds > 60)
-                {
-                    _invited[kv.Key] = DateTime.UtcNow;
-                    await _conn.SendPartyInviteRequestAsync(kv.Key);
-                    break;
-                }
-            }
         }
         else
         {
