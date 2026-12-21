@@ -377,14 +377,14 @@ public class BotRunner
                 for (int i = 0; i < scope.CharacterCount; i++)
                 {
                     var ch = scope[i];
-                    if (!string.IsNullOrEmpty(ch.Name) && ch.Name != _cfg.Character)
+                    if (!string.IsNullOrEmpty(ch.Name) && !IsBotName(ch.Name))
                     {
                         _players[ch.Id] = ch.Name;
                         _log($"[{_cfg.Name}] Jogador perto: {ch.Name} (ID {ch.Id})");
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { _log($"[{_cfg.Name}] Erro 0x12: {ex.Message}"); }
         }
         else if (code == 0x13 && pkt.Length > hdr + 1)
         {
@@ -468,11 +468,14 @@ public class BotRunner
         }
     }
 
+    private bool IsBotName(string name) =>
+        _global.Bots.Any(b => !string.IsNullOrWhiteSpace(b.Character) && b.Character.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     private async Task HandleChatAsync(byte[] pkt, int hdr, bool isWhisper)
     {
         if (pkt.Length <= hdr + 12 || _conn == null) return;
         string sender = Encoding.ASCII.GetString(pkt, hdr + 1, 10).TrimEnd('\0');
-        if (string.IsNullOrEmpty(sender) || sender == _cfg.Character) return;
+        if (string.IsNullOrEmpty(sender) || IsBotName(sender)) return;
         string msg = Encoding.UTF8.GetString(pkt, hdr + 11, pkt.Length - (hdr + 11)).TrimEnd('\0').Trim();
         if (string.IsNullOrEmpty(msg)) return;
         string q = msg.ToLowerInvariant();
@@ -485,6 +488,10 @@ public class BotRunner
             {
                 await _conn.SendPartyInviteRequestAsync(target);
                 _log($"[{_cfg.Name}] Convite de Party enviado para {sender} (ID {target})");
+            }
+            else
+            {
+                _log($"[{_cfg.Name}] {sender} pediu party, mas nao esta em _players (total={_players.Count})");
             }
         }
 
