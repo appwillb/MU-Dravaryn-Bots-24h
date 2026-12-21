@@ -313,7 +313,7 @@ public class BotRunner
         }
         else if (code == 0xF1 && sub == 0x01 && pkt.Length > hdr + 2 && pkt[hdr + 2] == 1 && _conn != null)
         {
-            await _conn.SendRequestCharacterListAsync();
+            await _conn.SendRequestCharacterListAsync(0);
         }
         else if (code == 0xF3 && sub == 0x00 && _conn != null)
         {
@@ -483,8 +483,8 @@ public class BotRunner
         return $"{sender}: Comandos: /reset /addstr /offlevel /openware. Diga 'party'!";
     }
 
-    private Task SendChat(string text) =>
-        _conn != null ? _conn.SendPublicChatMessageAsync(_cfg.Character, text) : Task.CompletedTask;
+    private ValueTask SendChat(string text) =>
+        _conn != null ? _conn.SendPublicChatMessageAsync(_cfg.Character, text) : ValueTask.CompletedTask;
 
     private static byte[] Xor3(string s, int len)
     {
