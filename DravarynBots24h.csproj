@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MUnique.OpenMU.Network.Packets" Version="0.11.0" />
+    <PackageReference Include="Pipelines.Sockets.Unofficial" Version="2.2.8" />
+  </ItemGroup>
+</Project>
