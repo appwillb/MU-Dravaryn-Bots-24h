@@ -317,6 +317,21 @@ public class BotRunner
         }
         else if (code == 0xF3 && sub == 0x00 && _conn != null)
         {
+            var listAscii = Encoding.ASCII.GetString(pkt);
+            if (!listAscii.Contains(_cfg.Character, StringComparison.OrdinalIgnoreCase))
+            {
+                _log($"[{_cfg.Name}] Criando Dark Lord {_cfg.Character} no servidor...");
+                await _conn.SendCreateCharacterAsync(_cfg.Character, CharacterClassNumber.DarkLord);
+            }
+            else
+            {
+                await _conn.SendSelectCharacterAsync(_cfg.Character);
+            }
+        }
+        else if (code == 0xF3 && sub == 0x01 && _conn != null)
+        {
+            _log($"[{_cfg.Name}] Personagem {_cfg.Character} criado! Entrando no jogo...");
+            await Task.Delay(300);
             await _conn.SendSelectCharacterAsync(_cfg.Character);
         }
         else if (code == 0xF3 && sub == 0x03)
