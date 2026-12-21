@@ -374,8 +374,7 @@ public class BotRunner
         {
             if (pkt.Length > hdr + 3) { _curX = pkt[hdr + 2]; _curY = pkt[hdr + 3]; }
             Status = $"Online ({_cfg.HomeMap})";
-            _log($"[{_cfg.Name}] Logado como {_cfg.Character} em ({_curX},{_curY})! Indo para {_cfg.HomeMap}.");
-            await SendChat($"/move {_cfg.HomeMap}");
+            _log($"[{_cfg.Name}] Logado como {_cfg.Character} em ({_curX},{_curY})!");
         }
         else if (code == 0x00 || code == 0x02)
         {
