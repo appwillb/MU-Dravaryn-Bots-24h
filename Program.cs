@@ -413,46 +413,9 @@ public class BotRunner
             bool humanRequested = (DateTime.UtcNow - _partyRequestedAt).TotalSeconds < 30;
             if (ok && count >= 2 && humanRequested && !_inUpMap && _conn != null)
             {
-                _inUpMap = true;
-                _partyAt = DateTime.UtcNow;
-                Status = $"Upando ({_cfg.HomeMap} -> {_cfg.UpMap})";
-                _log($"[{_cfg.Name}] Party aceita! Saindo do portao de {_cfg.HomeMap} para upar novato Lv1+, depois {_cfg.UpMap}.");
-                _ = Task.Run(async () =>
-                {
-                    await SendChat($"Party aceita! Me siga para fora da cidade, depois vamos {_cfg.UpMap}!");
-                    await Task.Delay(500);
-                    // Walk outside SafeZone through the open gate to kill monsters for Lv 1-50 novices
-                    if (_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase))
-                    {
-                        await WalkToAsync(176, 98);
-                        await WalkToAsync(176, 72);
-                    }
-                    else
-                    {
-                        await WalkToAsync(133, 115);
-                        await WalkToAsync(133, 90);
-                    }
-
-                    // Attack mobs outside town for 40s so Lv 1 reaches Lv 50+ at 1000x XP
-                    for (int t = 0; t < 25 && _inUpMap && _conn != null; t++)
-                    {
-                        var mob = _monsters.Keys.FirstOrDefault();
-                        if (mob != 0) await _conn.SendTargetedSkillAsync(_global.AttackSkillId, mob);
-                        await Task.Delay(1500);
-                    }
-                    if (!_inUpMap || _conn == null) return;
-
-                    Status = $"Upando ({_cfg.UpMap})";
-                    await SendChat($"Indo para {_cfg.UpMap} e puxando com Summon!");
-                    await Task.Delay(400);
-                    await SendChat($"/move {_cfg.UpMap}");
-                    await Task.Delay(2500);
-                    foreach (var pid in _players.Keys)
-                    {
-                        if (_conn != null) await _conn.SendTargetedSkillAsync(_global.SummonSkillId, pid);
-                        await Task.Delay(250);
-                    }
-                });
+                Status = $"Em Party ({_cfg.HomeMap})";
+                _log($"[{_cfg.Name}] Party aceita com {count} membros! Aguardando 'puxar'.");
+                await SendChat($"Party aceita! Pegue Lv 50+ ali fora e diga 'puxar' que te levo pra {_cfg.UpMap}!");
             }
             else if ((!ok || count < 2) && _inUpMap)
             {
@@ -551,6 +514,29 @@ public class BotRunner
         if (string.IsNullOrEmpty(msg)) return;
         string q = msg.ToLowerInvariant();
         _log($"[{_cfg.Name}] Chat de {sender}: {msg}");
+
+        if (q.Contains("puxar") || q.Contains("vamos") || q == "arena")
+        {
+            if (!_inUpMap && _conn != null)
+            {
+                _inUpMap = true;
+                _partyAt = DateTime.UtcNow;
+                Status = $"Upando ({_cfg.UpMap})";
+                _log($"[{_cfg.Name}] {sender} pediu 'puxar'! Indo para {_cfg.UpMap} e usando Summon.");
+                _ = Task.Run(async () =>
+                {
+                    await SendChat($"Indo para {_cfg.UpMap} e puxando voce com Summon!");
+                    await Task.Delay(400);
+                    await SendChat($"/move {_cfg.UpMap}");
+                    await Task.Delay(2500);
+                    foreach (var pid in _players.Keys)
+                    {
+                        if (_conn != null) await _conn.SendTargetedSkillAsync(_global.SummonSkillId, pid);
+                        await Task.Delay(250);
+                    }
+                });
+            }
+        }
 
         if (q.Contains("party") || q.Contains("upar") || q.Contains("pt"))
         {
