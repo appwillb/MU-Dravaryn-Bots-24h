@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MUnique.OpenMU.Network;
 using MUnique.OpenMU.Network.Packets;
 using MUnique.OpenMU.Network.Packets.ClientToServer;
+using MUnique.OpenMU.Network.Packets.ServerToClient;
 using MUnique.OpenMU.Network.SimpleModulus;
 using MUnique.OpenMU.Network.Xor;
 
@@ -370,31 +371,32 @@ public class BotRunner
         }
         else if (code == 0x12 && pkt.Length > hdr + 1)
         {
-            int count = pkt[hdr + 1], off = hdr + 2;
-            if (count > 0 && pkt.Length >= off + 36)
+            try
             {
-                int stride = (pkt.Length - off) / count;
-                for (int i = 0; i < count && off + i * stride + 20 <= pkt.Length; i++)
+                var scope = new AddCharactersToScopeRef(pkt);
+                for (int i = 0; i < scope.CharacterCount; i++)
                 {
-                    int pos = off + i * stride;
-                    ushort id = (ushort)(((pkt[pos] & 0x7F) << 8) | pkt[pos + 1]);
-                    string name = Encoding.ASCII.GetString(pkt, pos + 4, 10).TrimEnd('\0');
-                    if (!string.IsNullOrEmpty(name) && name != _cfg.Character) _players[id] = name;
+                    var ch = scope[i];
+                    if (!string.IsNullOrEmpty(ch.Name) && ch.Name != _cfg.Character)
+                    {
+                        _players[ch.Id] = ch.Name;
+                        _log($"[{_cfg.Name}] Jogador perto: {ch.Name} (ID {ch.Id})");
+                    }
                 }
             }
+            catch { }
         }
         else if (code == 0x13 && pkt.Length > hdr + 1)
         {
-            int count = pkt[hdr + 1], off = hdr + 2;
-            if (count > 0 && pkt.Length > off)
+            try
             {
-                int stride = (pkt.Length - off) / count;
-                for (int i = 0; i < count && off + i * stride + 2 <= pkt.Length; i++)
+                var mobs = new AddNpcsToScopeRef(pkt);
+                for (int i = 0; i < mobs.NpcCount; i++)
                 {
-                    int pos = off + i * stride;
-                    _monsters[(ushort)(((pkt[pos] & 0x7F) << 8) | pkt[pos + 1])] = 1;
+                    _monsters[mobs[i].Id] = 1;
                 }
             }
+            catch { }
         }
         else if (code == 0x14 && pkt.Length > hdr + 1)
         {
@@ -472,28 +474,37 @@ public class BotRunner
         string sender = Encoding.ASCII.GetString(pkt, hdr + 1, 10).TrimEnd('\0');
         if (string.IsNullOrEmpty(sender) || sender == _cfg.Character) return;
         string msg = Encoding.UTF8.GetString(pkt, hdr + 11, pkt.Length - (hdr + 11)).TrimEnd('\0').Trim();
+        if (string.IsNullOrEmpty(msg)) return;
         string q = msg.ToLowerInvariant();
+        _log($"[{_cfg.Name}] Chat de {sender}: {msg}");
 
         if (q.Contains("party") || q.Contains("upar") || q.Contains("pt"))
         {
             var target = _players.FirstOrDefault(x => x.Value.Equals(sender, StringComparison.OrdinalIgnoreCase)).Key;
-            if (target != 0) await _conn.SendPartyInviteRequestAsync(target);
+            if (target != 0)
+            {
+                await _conn.SendPartyInviteRequestAsync(target);
+                _log($"[{_cfg.Name}] Convite de Party enviado para {sender} (ID {target})");
+            }
         }
 
-        if (msg.Contains('?') || q.Contains("ajuda") || q.Contains("como ") || q.Contains("onde ") || q.Contains("reset") || q.Contains("vip") || q.Contains("comando"))
+        if (msg.Contains('?') || q.Contains("oi") || q.Contains("ola") || q.Contains("olá") || q.Contains("bom dia") || q.Contains("boa tarde") || q.Contains("boa noite") || q.Contains("eae") || q.Contains("salve") || q.Contains("ajuda") || q.Contains("como") || q.Contains("onde") || q.Contains("reset") || q.Contains("vip") || q.Contains("comando") || isWhisper)
         {
-            if (_replied.TryGetValue(sender, out var last) && (DateTime.UtcNow - last).TotalSeconds < 6) return;
+            if (_replied.TryGetValue(sender, out var last) && (DateTime.UtcNow - last).TotalSeconds < 5) return;
             _replied[sender] = DateTime.UtcNow;
             string reply = await AnswerAsync(sender, msg);
             if (reply.Length > 85) reply = reply[..82] + "...";
             if (isWhisper) await _conn.SendWhisperMessageAsync(sender, reply);
             else await SendChat(reply);
+            _log($"[{_cfg.Name}] Respondeu {sender}: {reply}");
         }
     }
 
     private async Task<string> AnswerAsync(string sender, string q)
     {
         string l = q.ToLowerInvariant();
+        if (l == "oi" || l == "ola" || l == "olá" || l.Contains("bom dia") || l.Contains("boa tarde") || l.Contains("boa noite") || l.Contains("eae") || l.Contains("salve"))
+            return $"Ola {sender}! Sou Guia Dravaryn. Diga 'party' que te upo, ou pergunte algo!";
         if (l.Contains("reset")) return $"{sender}: Use /reset (ou /resetinfo para ver os requisitos)!";
         if (l.Contains("add") || l.Contains("ponto")) return $"{sender}: Use /addstr /addagi /addvit /addene /addcmd + valor!";
         if (l.Contains("vip")) return $"{sender}: MU Dravaryn eh 100% gratis e sem VIP!";
