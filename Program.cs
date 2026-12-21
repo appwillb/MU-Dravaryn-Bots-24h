@@ -371,20 +371,7 @@ public class BotRunner
         }
         else if (code == 0x12 && pkt.Length > hdr + 1)
         {
-            try
-            {
-                var scope = new AddCharactersToScopeRef(pkt);
-                for (int i = 0; i < scope.CharacterCount; i++)
-                {
-                    var ch = scope[i];
-                    if (!string.IsNullOrEmpty(ch.Name) && !IsBotName(ch.Name))
-                    {
-                        _players[ch.Id] = ch.Name;
-                        _log($"[{_cfg.Name}] Jogador perto: {ch.Name} (ID {ch.Id})");
-                    }
-                }
-            }
-            catch (Exception ex) { _log($"[{_cfg.Name}] Erro 0x12: {ex.Message}"); }
+            ParsePlayersScope(pkt, hdr);
         }
         else if (code == 0x13 && pkt.Length > hdr + 1)
         {
@@ -464,6 +451,63 @@ public class BotRunner
                 _inUpMap = false;
                 Status = $"Online ({_cfg.HomeMap})";
                 await SendChat($"/move {_cfg.HomeMap}");
+            }
+        }
+    }
+
+    private bool _loggedScopeHex = false;
+
+    private static bool IsValidCharName(string s) =>
+        !string.IsNullOrEmpty(s) && s.Length >= 3 && s.Length <= 10 && s.All(c => char.IsLetterOrDigit(c));
+
+    private void ParsePlayersScope(byte[] pkt, int hdr)
+    {
+        int count = pkt[hdr + 1];
+        int off = hdr + 2;
+        if (count <= 0 || off >= pkt.Length) return;
+
+        // Try S6E3 layout (36 + effectCount bytes per entry, Name at +22)
+        int cur = off;
+        bool s6Ok = true;
+        var found = new List<(ushort id, string name)>();
+        for (int i = 0; i < count; i++)
+        {
+            if (cur + 36 > pkt.Length) { s6Ok = false; break; }
+            ushort id = (ushort)(((pkt[cur] & 0x7F) << 8) | pkt[cur + 1]);
+            string name = Encoding.ASCII.GetString(pkt, cur + 22, 10).TrimEnd('\0');
+            if (!IsValidCharName(name)) { s6Ok = false; break; }
+            found.Add((id, name));
+            int effCount = pkt[cur + 35];
+            cur += 36 + effCount;
+        }
+
+        if (s6Ok && found.Count == count)
+        {
+            foreach (var item in found)
+            {
+                if (!IsBotName(item.name))
+                {
+                    _players[item.id] = item.name;
+                    _log($"[{_cfg.Name}] Jogador perto: {item.name} (ID {item.id})");
+                }
+            }
+            return;
+        }
+
+        // Fallback: if single entry or different layout, log hex once for diagnostics and scan for valid name
+        if (!_loggedScopeHex)
+        {
+            _loggedScopeHex = true;
+            _log($"[{_cfg.Name}] 0x12 hex ({pkt.Length}b, cnt={count}): {BitConverter.ToString(pkt, 0, Math.Min(pkt.Length, 64))}");
+        }
+        if (count == 1 && pkt.Length >= off + 21)
+        {
+            ushort id = (ushort)(((pkt[off] & 0x7F) << 8) | pkt[off + 1]);
+            string extName = Encoding.ASCII.GetString(pkt, off + 11, 10).TrimEnd('\0');
+            if (IsValidCharName(extName) && !IsBotName(extName))
+            {
+                _players[id] = extName;
+                _log($"[{_cfg.Name}] Jogador perto (ext): {extName} (ID {id})");
             }
         }
     }
