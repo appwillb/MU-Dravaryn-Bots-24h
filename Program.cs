@@ -229,6 +229,7 @@ public class BotRunner
     private readonly ConcurrentDictionary<string, DateTime> _replied = new();
     private bool _inUpMap;
     private DateTime _partyAt = DateTime.MinValue;
+    private DateTime _partyRequestedAt = DateTime.MinValue;
     private byte _curX = 140, _curY = 125;
     private DateTime _lastIdleWalk = DateTime.MinValue;
 
@@ -402,7 +403,8 @@ public class BotRunner
         {
             bool ok = pkt[hdr + 1] == 1;
             int count = pkt[hdr + 2];
-            if (ok && count >= 2 && !_inUpMap && _conn != null)
+            bool humanRequested = (DateTime.UtcNow - _partyRequestedAt).TotalSeconds < 30;
+            if (ok && count >= 2 && humanRequested && !_inUpMap && _conn != null)
             {
                 _inUpMap = true;
                 _partyAt = DateTime.UtcNow;
@@ -553,6 +555,7 @@ public class BotRunner
             var target = _players.FirstOrDefault(x => x.Value.Equals(sender, StringComparison.OrdinalIgnoreCase)).Key;
             if (target != 0)
             {
+                _partyRequestedAt = DateTime.UtcNow;
                 await _conn.SendPartyInviteRequestAsync(target);
                 _log($"[{_cfg.Name}] Convite de Party enviado para {sender} (ID {target})");
             }
