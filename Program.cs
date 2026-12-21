@@ -278,8 +278,12 @@ public class BotRunner
             try
             {
                 Status = "Conectando...";
+                _log($"[{_cfg.Name}] Conectando em {_global.ServerIp}:{_global.GamePort}...");
                 using var tcp = new TcpClient();
-                await tcp.ConnectAsync(_global.ServerIp, _global.GamePort, ct);
+                using var connCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                connCts.CancelAfter(5000);
+                await tcp.ConnectAsync(_global.ServerIp, _global.GamePort, connCts.Token);
+                _log($"[{_cfg.Name}] TCP conectado! Aguardando Welcome...");
                 var pipe = Pipelines.Sockets.Unofficial.SocketConnection.Create(tcp.Client);
                 var decryptor = new PipelinedDecryptor(pipe.Input);
                 var encryptor = new PipelinedEncryptor(pipe.Output);
