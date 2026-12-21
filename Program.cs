@@ -192,11 +192,13 @@ public class BotManager
 
     public void StartEnabledBots()
     {
+        int idx = 0;
         foreach (var b in Config.Bots.Where(x => x.Enabled && !string.IsNullOrWhiteSpace(x.Username)))
         {
             var r = _runners.GetOrAdd(b.Name, _ => new BotRunner(b, Config, Log));
             r.UpdateConfig(b, Config);
-            r.Start();
+            int delayMs = idx++ * 1200;
+            _ = Task.Run(async () => { if (delayMs > 0) await Task.Delay(delayMs); r.Start(); });
         }
     }
 
@@ -299,9 +301,15 @@ public class BotRunner
 
                 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.5));
                 var lastPing = DateTime.UtcNow;
+                var connectedAt = DateTime.UtcNow;
                 while (!ct.IsCancellationRequested && _conn.Connected)
                 {
                     await timer.WaitForNextTickAsync(ct);
+                    if (Status == "Conectando..." && (DateTime.UtcNow - connectedAt).TotalSeconds >= 12)
+                    {
+                        _log($"[{_cfg.Name}] Timeout aguardando Welcome, reconectando...");
+                        break;
+                    }
                     if ((DateTime.UtcNow - lastPing).TotalSeconds >= 10)
                     {
                         lastPing = DateTime.UtcNow;
