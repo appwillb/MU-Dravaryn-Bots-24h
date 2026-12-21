@@ -229,6 +229,8 @@ public class BotRunner
     private readonly ConcurrentDictionary<string, DateTime> _replied = new();
     private bool _inUpMap;
     private DateTime _partyAt = DateTime.MinValue;
+    private byte _curX = 140, _curY = 125;
+    private DateTime _lastIdleWalk = DateTime.MinValue;
 
     public BotRunner(BotConfig cfg, GlobalConfig global, Action<string> log)
     {
@@ -361,8 +363,9 @@ public class BotRunner
         }
         else if (code == 0xF3 && sub == 0x03)
         {
+            if (pkt.Length > hdr + 3) { _curX = pkt[hdr + 2]; _curY = pkt[hdr + 3]; }
             Status = $"Online ({_cfg.HomeMap})";
-            _log($"[{_cfg.Name}] Logado como {_cfg.Character}! Indo para {_cfg.HomeMap}.");
+            _log($"[{_cfg.Name}] Logado como {_cfg.Character} em ({_curX},{_curY})! Indo para {_cfg.HomeMap}.");
             await SendChat($"/move {_cfg.HomeMap}");
         }
         else if (code == 0x00 || code == 0x02)
@@ -403,12 +406,30 @@ public class BotRunner
             {
                 _inUpMap = true;
                 _partyAt = DateTime.UtcNow;
-                Status = $"Upando ({_cfg.UpMap})";
-                _log($"[{_cfg.Name}] Party aceita! Movendo para {_cfg.UpMap} e puxando com Summon.");
+                Status = $"Upando ({_cfg.HomeMap} -> {_cfg.UpMap})";
+                _log($"[{_cfg.Name}] Party aceita! Saindo do portao de {_cfg.HomeMap} para upar novato Lv1+, depois {_cfg.UpMap}.");
                 _ = Task.Run(async () =>
                 {
-                    await SendChat($"Party aceita! Indo para {_cfg.UpMap} e puxando voce com Summon!");
-                    await Task.Delay(600);
+                    await SendChat($"Party aceita! Me siga para fora da cidade, depois vamos {_cfg.UpMap}!");
+                    await Task.Delay(500);
+                    // Walk outside SafeZone to kill monsters for Lv 1-50 novices
+                    if (_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase))
+                        await WalkToAsync(176, 72);
+                    else
+                        await WalkToAsync(138, 92);
+
+                    // Attack mobs outside town for 40s so Lv 1 reaches Lv 50+ at 1000x XP
+                    for (int t = 0; t < 25 && _inUpMap && _conn != null; t++)
+                    {
+                        var mob = _monsters.Keys.FirstOrDefault();
+                        if (mob != 0) await _conn.SendTargetedSkillAsync(_global.AttackSkillId, mob);
+                        await Task.Delay(1500);
+                    }
+                    if (!_inUpMap || _conn == null) return;
+
+                    Status = $"Upando ({_cfg.UpMap})";
+                    await SendChat($"Indo para {_cfg.UpMap} e puxando com Summon!");
+                    await Task.Delay(400);
                     await SendChat($"/move {_cfg.UpMap}");
                     await Task.Delay(2500);
                     foreach (var pid in _players.Keys)
@@ -427,11 +448,55 @@ public class BotRunner
         }
     }
 
+    private async Task WalkToAsync(byte targetX, byte targetY)
+    {
+        if (_conn == null) return;
+        for (int stepBatch = 0; stepBatch < 10 && (_curX != targetX || _curY != targetY); stepBatch++)
+        {
+            var dirs = new List<byte>();
+            byte sx = _curX, sy = _curY;
+            for (int s = 0; s < 8 && (_curX != targetX || _curY != targetY); s++)
+            {
+                int dx = Math.Sign(targetX - _curX);
+                int dy = Math.Sign(targetY - _curY);
+                byte dir = (dx, dy) switch
+                {
+                    (0, -1) => 0, (1, -1) => 1, (1, 0) => 2, (1, 1) => 3,
+                    (0, 1) => 4, (-1, 1) => 5, (-1, 0) => 6, (-1, -1) => 7,
+                    _ => 0
+                };
+                dirs.Add(dir);
+                _curX = (byte)(_curX + dx);
+                _curY = (byte)(_curY + dy);
+            }
+            if (dirs.Count == 0) break;
+            // Pack 4-bit directions into bytes (2 steps per byte)
+            int packedLen = (dirs.Count + 1) / 2;
+            var packed = new byte[packedLen];
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                if (i % 2 == 0) packed[i / 2] |= (byte)(dirs[i] << 4);
+                else packed[i / 2] |= dirs[i];
+            }
+            await _conn.SendWalkRequestAsync(sx, sy, (byte)dirs.Count, dirs[^1], packed);
+            await Task.Delay(dirs.Count * 280);
+        }
+    }
+
     private async Task AiTickAsync()
     {
-        if (_conn == null || !Status.StartsWith("Online") && !Status.StartsWith("Upando")) return;
+        if (_conn == null || (!Status.StartsWith("Online") && !Status.StartsWith("Upando"))) return;
         if (!_inUpMap)
         {
+            if ((DateTime.UtcNow - _lastIdleWalk).TotalSeconds > 20)
+            {
+                _lastIdleWalk = DateTime.UtcNow;
+                byte baseX = (byte)(_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase) ? 176 : 140);
+                byte baseY = (byte)(_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase) ? 102 : 124);
+                byte nx = (byte)(baseX + Random.Shared.Next(-3, 4));
+                byte ny = (byte)(baseY + Random.Shared.Next(-3, 4));
+                await WalkToAsync(nx, ny);
+            }
             foreach (var kv in _players)
             {
                 if (!_invited.TryGetValue(kv.Key, out var last) || (DateTime.UtcNow - last).TotalSeconds > 60)
