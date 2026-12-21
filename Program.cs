@@ -488,19 +488,7 @@ public class BotRunner
     private async Task AiTickAsync()
     {
         if (_conn == null || (!Status.StartsWith("Online") && !Status.StartsWith("Upando"))) return;
-        if (!_inUpMap)
-        {
-            if ((DateTime.UtcNow - _lastIdleWalk).TotalSeconds > 20)
-            {
-                _lastIdleWalk = DateTime.UtcNow;
-                byte baseX = (byte)(_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase) ? 176 : 140);
-                byte baseY = (byte)(_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase) ? 102 : 124);
-                byte nx = (byte)(baseX + Random.Shared.Next(-3, 4));
-                byte ny = (byte)(baseY + Random.Shared.Next(-3, 4));
-                await WalkToAsync(nx, ny);
-            }
-        }
-        else
+        if (_inUpMap)
         {
             var mob = _monsters.Keys.FirstOrDefault();
             if (mob != 0) await _conn.SendTargetedSkillAsync(_global.AttackSkillId, mob);
@@ -538,6 +526,7 @@ public class BotRunner
     }
 
     private bool IsBotName(string name) =>
+        name.StartsWith("Guia", StringComparison.OrdinalIgnoreCase) ||
         _global.Bots.Any(b => !string.IsNullOrWhiteSpace(b.Character) && b.Character.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private async Task HandleChatAsync(byte[] pkt, int hdr, bool isWhisper)
