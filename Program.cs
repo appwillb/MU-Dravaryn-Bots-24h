@@ -295,7 +295,7 @@ public class BotRunner
                     if ((DateTime.UtcNow - lastPing).TotalSeconds >= 10)
                     {
                         lastPing = DateTime.UtcNow;
-                        await _conn.SendPingAsync((uint)Environment.TickCount, 50, 50);
+                        await _conn.SendPingAsync((uint)Environment.TickCount, 50);
                     }
                     await AiTickAsync();
                 }
