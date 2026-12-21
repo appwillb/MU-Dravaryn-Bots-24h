@@ -421,11 +421,17 @@ public class BotRunner
                 {
                     await SendChat($"Party aceita! Me siga para fora da cidade, depois vamos {_cfg.UpMap}!");
                     await Task.Delay(500);
-                    // Walk outside SafeZone to kill monsters for Lv 1-50 novices
+                    // Walk outside SafeZone through the open gate to kill monsters for Lv 1-50 novices
                     if (_cfg.HomeMap.Equals("Noria", StringComparison.OrdinalIgnoreCase))
+                    {
+                        await WalkToAsync(176, 98);
                         await WalkToAsync(176, 72);
+                    }
                     else
-                        await WalkToAsync(138, 92);
+                    {
+                        await WalkToAsync(133, 115);
+                        await WalkToAsync(133, 90);
+                    }
 
                     // Attack mobs outside town for 40s so Lv 1 reaches Lv 50+ at 1000x XP
                     for (int t = 0; t < 25 && _inUpMap && _conn != null; t++)
