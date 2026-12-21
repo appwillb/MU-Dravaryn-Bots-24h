@@ -5,9 +5,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
 using MUnique.OpenMU.Network;
 using MUnique.OpenMU.Network.Packets;
 using MUnique.OpenMU.Network.Packets.ClientToServer;
+using MUnique.OpenMU.Network.SimpleModulus;
 using MUnique.OpenMU.Network.Xor;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -285,9 +287,9 @@ public class BotRunner
                 await tcp.ConnectAsync(_global.ServerIp, _global.GamePort, connCts.Token);
                 _log($"[{_cfg.Name}] TCP conectado! Aguardando Welcome...");
                 var pipe = Pipelines.Sockets.Unofficial.SocketConnection.Create(tcp.Client);
-                var decryptor = new PipelinedDecryptor(pipe.Input);
-                var encryptor = new PipelinedEncryptor(pipe.Output);
-                _conn = new Connection(pipe, decryptor, encryptor, null);
+                var encryptor = new PipelinedXor32Encryptor(new PipelinedSimpleModulusEncryptor(pipe.Output, PipelinedSimpleModulusEncryptor.DefaultClientKey).Writer);
+                var decryptor = new PipelinedSimpleModulusDecryptor(pipe.Input, PipelinedSimpleModulusDecryptor.DefaultClientKey);
+                _conn = new Connection(pipe, decryptor, encryptor, NullLogger<Connection>.Instance);
                 _conn.PacketReceived += OnPacketAsync;
                 _ = _conn.BeginReceiveAsync();
 
