@@ -50,10 +50,18 @@ app.MapPost("/login", async (HttpContext ctx) =>
 app.MapPost("/api/save", async (HttpContext ctx) =>
 {
     if (!IsAuthed(ctx)) return Results.Unauthorized();
-    var body = await JsonSerializer.DeserializeAsync<GlobalConfig>(ctx.Request.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-    if (body == null) return Results.BadRequest();
-    manager.UpdateConfig(body);
-    return Results.Ok(new { ok = true });
+    try
+    {
+        var body = await JsonSerializer.DeserializeAsync<GlobalConfig>(ctx.Request.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        if (body == null) return Results.BadRequest("JSON invalido");
+        manager.UpdateConfig(body);
+        return Results.Ok(new { ok = true });
+    }
+    catch (Exception ex)
+    {
+        manager.Log("Erro /api/save: " + ex.Message);
+        return Results.Problem(ex.Message);
+    }
 });
 
 app.MapPost("/api/start-all", (HttpContext ctx) =>
@@ -139,20 +147,30 @@ public class BotManager
         if (File.Exists(_configPath))
         {
             Config = JsonSerializer.Deserialize<GlobalConfig>(File.ReadAllText(_configPath)) ?? new GlobalConfig();
+            if (Config.Bots.Count > 0 && Config.Bots.All(b => string.IsNullOrWhiteSpace(b.Username)))
+            {
+                for (int i = 0; i < Config.Bots.Count && i < 8; i++)
+                {
+                    Config.Bots[i].Username = $"guiadl{i + 1}";
+                    Config.Bots[i].Password = "DravarynBot@2026";
+                    Config.Bots[i].Character = i < 5 ? $"GuiaLor{i + 1}" : $"GuiaNor{i - 4}";
+                }
+                SaveConfig();
+            }
             return;
         }
         Config = new GlobalConfig
         {
             Bots = new List<BotConfig>
             {
-                new() { Name = "Guia_Lorencia1", HomeMap = "Lorencia", UpMap = "Arena" },
-                new() { Name = "Guia_Lorencia2", HomeMap = "Lorencia", UpMap = "Arena" },
-                new() { Name = "Guia_Lorencia3", HomeMap = "Lorencia", UpMap = "LostTower" },
-                new() { Name = "Guia_Lorencia4", HomeMap = "Lorencia", UpMap = "Tarkan" },
-                new() { Name = "Guia_Lorencia5", HomeMap = "Lorencia", UpMap = "Arena" },
-                new() { Name = "Guia_Noria1", HomeMap = "Noria", UpMap = "Arena" },
-                new() { Name = "Guia_Noria2", HomeMap = "Noria", UpMap = "LostTower" },
-                new() { Name = "Guia_Noria3", HomeMap = "Noria", UpMap = "Tarkan" }
+                new() { Name = "Guia_Lorencia1", Username = "guiadl1", Password = "DravarynBot@2026", Character = "GuiaLor1", HomeMap = "Lorencia", UpMap = "Arena" },
+                new() { Name = "Guia_Lorencia2", Username = "guiadl2", Password = "DravarynBot@2026", Character = "GuiaLor2", HomeMap = "Lorencia", UpMap = "Arena" },
+                new() { Name = "Guia_Lorencia3", Username = "guiadl3", Password = "DravarynBot@2026", Character = "GuiaLor3", HomeMap = "Lorencia", UpMap = "LostTower" },
+                new() { Name = "Guia_Lorencia4", Username = "guiadl4", Password = "DravarynBot@2026", Character = "GuiaLor4", HomeMap = "Lorencia", UpMap = "Tarkan" },
+                new() { Name = "Guia_Lorencia5", Username = "guiadl5", Password = "DravarynBot@2026", Character = "GuiaLor5", HomeMap = "Lorencia", UpMap = "Arena" },
+                new() { Name = "Guia_Noria1", Username = "guiadl6", Password = "DravarynBot@2026", Character = "GuiaNor1", HomeMap = "Noria", UpMap = "Arena" },
+                new() { Name = "Guia_Noria2", Username = "guiadl7", Password = "DravarynBot@2026", Character = "GuiaNor2", HomeMap = "Noria", UpMap = "LostTower" },
+                new() { Name = "Guia_Noria3", Username = "guiadl8", Password = "DravarynBot@2026", Character = "GuiaNor3", HomeMap = "Noria", UpMap = "Tarkan" }
             }
         };
         SaveConfig();
@@ -579,8 +597,9 @@ async function saveAll() {{
   cfg.ServerIp = document.getElementById('ServerIp').value;
   cfg.GamePort = +document.getElementById('GamePort').value;
   cfg.GeminiApiKey = document.getElementById('GeminiApiKey').value;
-  await fetch('/api/save', {{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(cfg)}});
-  alert('Salvo e aplicado!');
+  const r = await fetch('/api/save', {{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(cfg)}});
+  if (!r.ok) {{ alert('Erro ao salvar: ' + await r.text()); return; }}
+  alert('Salvo e aplicado!'); refresh();
 }}
 async function refresh() {{
   const r = await fetch('/api/status'); if (!r.ok) return;
