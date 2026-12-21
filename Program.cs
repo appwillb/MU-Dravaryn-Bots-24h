@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -107,7 +108,7 @@ public class BotConfig
 
 public class GlobalConfig
 {
-    public string ServerIp { get; set; } = "openmu";
+    public string ServerIp { get; set; } = "187.127.26.213";
     public int GamePort { get; set; } = 45902;
     public string ClientVersion { get; set; } = "2274:";
     public string ClientSerial { get; set; } = "TbYehR2hFUPBKgZj";
