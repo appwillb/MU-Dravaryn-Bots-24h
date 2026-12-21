@@ -462,52 +462,19 @@ public class BotRunner
 
     private void ParsePlayersScope(byte[] pkt, int hdr)
     {
-        int count = pkt[hdr + 1];
-        int off = hdr + 2;
-        if (count <= 0 || off >= pkt.Length) return;
-
-        // Try S6E3 layout (36 + effectCount bytes per entry, Name at +22)
-        int cur = off;
-        bool s6Ok = true;
-        var found = new List<(ushort id, string name)>();
-        for (int i = 0; i < count; i++)
+        // Extended 0x12 (AddCharacterToScope): C2 lenH lenL 12 KeyL KeyH(4..5) ... Name(16..25)
+        if (pkt.Length >= 26 && hdr == 3)
         {
-            if (cur + 36 > pkt.Length) { s6Ok = false; break; }
-            ushort id = (ushort)(((pkt[cur] & 0x7F) << 8) | pkt[cur + 1]);
-            string name = Encoding.ASCII.GetString(pkt, cur + 22, 10).TrimEnd('\0');
-            if (!IsValidCharName(name)) { s6Ok = false; break; }
-            found.Add((id, name));
-            int effCount = pkt[cur + 35];
-            cur += 36 + effCount;
-        }
-
-        if (s6Ok && found.Count == count)
-        {
-            foreach (var item in found)
+            ushort id = (ushort)(pkt[4] | ((pkt[5] & 0x7F) << 8));
+            string name = Encoding.ASCII.GetString(pkt, 16, 10).TrimEnd('\0');
+            if (IsValidCharName(name))
             {
-                if (!IsBotName(item.name))
+                if (!IsBotName(name))
                 {
-                    _players[item.id] = item.name;
-                    _log($"[{_cfg.Name}] Jogador perto: {item.name} (ID {item.id})");
+                    _players[id] = name;
+                    _log($"[{_cfg.Name}] Jogador perto: {name} (ID {id})");
                 }
-            }
-            return;
-        }
-
-        // Fallback: if single entry or different layout, log hex once for diagnostics and scan for valid name
-        if (!_loggedScopeHex)
-        {
-            _loggedScopeHex = true;
-            _log($"[{_cfg.Name}] 0x12 hex ({pkt.Length}b, cnt={count}): {BitConverter.ToString(pkt, 0, Math.Min(pkt.Length, 64))}");
-        }
-        if (count == 1 && pkt.Length >= off + 21)
-        {
-            ushort id = (ushort)(((pkt[off] & 0x7F) << 8) | pkt[off + 1]);
-            string extName = Encoding.ASCII.GetString(pkt, off + 11, 10).TrimEnd('\0');
-            if (IsValidCharName(extName) && !IsBotName(extName))
-            {
-                _players[id] = extName;
-                _log($"[{_cfg.Name}] Jogador perto (ext): {extName} (ID {id})");
+                return;
             }
         }
     }
