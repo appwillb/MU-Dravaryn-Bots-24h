@@ -466,7 +466,7 @@ public class BotRunner
         if (pkt.Length >= 26 && hdr == 3)
         {
             ushort id = (ushort)(pkt[4] | ((pkt[5] & 0x7F) << 8));
-            string name = Encoding.ASCII.GetString(pkt, 16, 10).TrimEnd('\0');
+            string name = Encoding.ASCII.GetString(pkt, 16, 10).Split('\0')[0].Trim();
             if (IsValidCharName(name))
             {
                 if (!IsBotName(name))
@@ -485,9 +485,9 @@ public class BotRunner
     private async Task HandleChatAsync(byte[] pkt, int hdr, bool isWhisper)
     {
         if (pkt.Length <= hdr + 12 || _conn == null) return;
-        string sender = Encoding.ASCII.GetString(pkt, hdr + 1, 10).TrimEnd('\0');
+        string sender = Encoding.ASCII.GetString(pkt, hdr + 1, 10).Split('\0')[0].Trim();
         if (string.IsNullOrEmpty(sender) || IsBotName(sender)) return;
-        string msg = Encoding.UTF8.GetString(pkt, hdr + 11, pkt.Length - (hdr + 11)).TrimEnd('\0').Trim();
+        string msg = Encoding.UTF8.GetString(pkt, hdr + 11, pkt.Length - (hdr + 11)).Split('\0')[0].Trim();
         if (string.IsNullOrEmpty(msg)) return;
         string q = msg.ToLowerInvariant();
         _log($"[{_cfg.Name}] Chat de {sender}: {msg}");
